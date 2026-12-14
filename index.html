@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rssh camp｜高雄 rssh 校園露營旅遊團 — 從校園出發，走進無邊際的草原</title>
+  <meta name="description" content="高雄 rssh 校園露營旅遊團官方品牌網站。從校園紅磚門出發，走進南台灣秘境草原與星空營火。" />
+
+  <!-- Google Fonts: Noto Sans TC, Noto Serif TC & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=Noto+Serif+TC:wght@600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            serif: ['"Noto Serif TC"', 'serif'],
+            display: ['"Space Grotesk"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            forest: {
+              950: '#070c09',
+              900: '#0c1410',
+              800: '#13211a',
+              700: '#1c3328',
+              600: '#284a39',
+            },
+            amber: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            },
+            terracotta: {
+              500: '#c85a32',
+              600: '#a84320',
+            },
+            cream: '#f6f3eb',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js, GSAP + ScrollTrigger & Lucide Icons -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0c1410;
+      color: #f6f3eb;
+      overflow-x: hidden;
+      font-family: 'Noto Sans TC', sans-serif;
+    }
+
+    /* Fixed full-screen WebGL canvas behind all content */
+    #webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      display: block;
+    }
+
+    /* Atmospheric vignette overlay that never blocks cursor events */
+    .cinema-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(12, 20, 16, 0.05) 0%, rgba(7, 12, 9, 0.62) 100%),
+        linear-gradient(to bottom, rgba(7, 12, 9, 0.55) 0%, transparent 18%, transparent 82%, rgba(7, 12, 9, 0.85) 100%);
+    }
+
+    /* Content layer allows pointer pass-through on empty areas so WebGL grass & dust react everywhere */
+    .scroll-stage {
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .interactive-panel {
+      pointer-events: auto;
+    }
+
+    /* Custom glassmorphism surfaces */
+    .glass-card {
+      background: rgba(14, 24, 19, 0.62);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(246, 243, 235, 0.12);
+      box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.65);
+    }
+
+    .glass-card-warm {
+      background: linear-gradient(145deg, rgba(24, 34, 27, 0.72), rgba(13, 20, 16, 0.82));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(245, 158, 11, 0.22);
+      box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070c09;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #284a39;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f59e0b;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500 selection:text-forest-950">
+
+  <!-- Fixed Full-Viewport Three.js WebGL Canvas -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- Subtle Cinema Vignette (pointer-events: none) -->
+  <div class="cinema-vignette"></div>
+
+  <!-- Journey Progress Indicator (Right Edge) -->
+  <aside aria-label="旅程進度" class="fixed right-4 md:right-7 top-1/2 -translate-y-1/2 z-30 hidden sm:flex flex-col items-end gap-3 pointer-events-none">
+    <div class="glass-card px-3 py-2 rounded-full flex items-center gap-2 text-xs font-medium tracking-wider text-cream/85">
+      <span id="stage-dot" class="w-2 h-2 rounded-full bg-terracotta-500 shadow-[0_0_10px_#c85a32]"></span>
+      <span id="stage-label">01｜校園紅磚門</span>
+    </div>
+    <div class="w-1 h-36 bg-white/10 rounded-full overflow-hidden mr-3">
+      <div id="scroll-progress-bar" class="w-full h-0 bg-gradient-to-b from-terracotta-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-75"></div>
+    </div>
+  </aside>
+
+  <!-- Top Navigation Header -->
+  <header class="fixed top-0 left-0 right-0 z-40 px-4 sm:px-8 py-4 pointer-events-none">
+    <nav class="max-w-7xl mx-auto glass-card rounded-2xl px-4 sm:px-6 py-3 flex items-center justify-between interactive-panel">
+      <!-- Brand Logo (Custom Inline SVG Emblem) -->
+      <a href="#hero" class="flex items-center gap-3 group focus:outline-none">
+        <div id="brand-logo-container" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-forest-800/90 border border-amber-500/30 p-1.5 flex items-center justify-center group-hover:border-amber-400 transition-colors">
+          <!-- Custom rssh camp SVG Logo -->
+          <svg id="rssh-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" class="w-full h-full" role="img" aria-label="rssh camp 品牌標誌">
+            <defs>
+              <linearGradient id="rsshSunGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fbbf24" />
+                <stop offset="100%" stop-color="#c85a32" />
+              </linearGradient>
+              <linearGradient id="rsshTentGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#f6f3eb" />
+                <stop offset="100%" stop-color="#d6cfc2" />
+              </linearGradient>
+              <linearGradient id="rsshGrassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#22c55e" />
+                <stop offset="50%" stop-color="#16a34a" />
+                <stop offset="100%" stop-color="#f59e0b" />
+              </linearGradient>
+            </defs>
+            <!-- Outer Badge Circle -->
+            <circle cx="60" cy="60" r="54" fill="#0c1410" stroke="url(#rsshSunGrad)" stroke-width="3.5" />
+            <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(246,243,235,0.16)" stroke-width="1" stroke-dasharray="3 3" />
+            <!-- Warm Southern Sun / Moon -->
+            <circle cx="60" cy="36" r="14" fill="url(#rsshSunGrad)" opacity="0.92" />
+            <!-- Campus Archway Silhouette Subtle Line -->
+            <path d="M27 76 L27 52 Q60 32 93 52 L93 76" fill="none" stroke="#c85a32" stroke-width="2.5" stroke-linecap="round" opacity="0.75" />
+            <!-- A-Frame Camping Tent -->
+            <polygon points="60,40 31,79 89,79" fill="url(#rsshTentGrad)" />
+            <!-- Tent Inner Shadow / Entrance -->
+            <polygon points="60,52 48,79 72,79" fill="#0c1410" />
+            <!-- Campfire Spark Inside Tent -->
+            <path d="M60 65 C63 69, 64 73, 60 76 C56 73, 57 69, 60 65 Z" fill="#f59e0b" />
+            <!-- Swaying Grass Horizon Wave -->
+            <path d="M20 82 Q42 74 60 81 T100 80" fill="none" stroke="url(#rsshGrassGrad)" stroke-width="4" stroke-linecap="round" />
+            <path d="M36 81 Q33 72 30 68 M48 80 Q47 71 45 67 M74 80 Q76 71 79 67" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round" />
+            <!-- Brand Monogram Text -->
+            <text x="60" y="99" text-anchor="middle" fill="#f6f3eb" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="12.5" letter-spacing="2.2">RSSH CAMP</text>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display font-bold text-lg sm:text-xl tracking-tight text-cream">rssh camp</span>
+            <span class="hidden md:inline-block text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-medium">高雄校園露營團</span>
+          </div>
+          <p class="text-[11px] text-cream/65 hidden sm:block">從紅磚校園出發，走進無邊際草原</p>
+        </div>
+      </a>
+
+      <!-- Desktop Nav Links -->
+      <div class="hidden lg:flex items-center gap-7 text-sm font-medium text-cream/80">
+        <a href="#story" class="hover:text-amber-400 transition-colors">品牌故事</a>
+        <a href="#camps" class="hover:text-amber-400 transition-colors">開團種類</a>
+        <a href="#schedule" class="hover:text-amber-400 transition-colors">集合地址與時間</a>
+        <a href="#brand-kit" class="hover:text-amber-400 transition-colors">品牌識別</a>
+      </div>
+
+      <!-- Primary Actions -->
+      <div class="flex items-center gap-2.5">
+        <button onclick="openBookingModal('週末輕露營｜免裝備新手團')" class="px-4 sm:px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs sm:text-sm transition-all shadow-lg shadow-amber-500/25 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="tent" class="w-4 h-4"></i>
+          <span>立即訂位參加</span>
+        </button>
+        <button id="mobile-menu-btn" aria-label="開啟選單" class="lg:hidden p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-cream border border-white/10">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Mobile Dropdown Menu -->
+    <div id="mobile-menu" class="hidden lg:hidden max-w-7xl mx-auto mt-2 glass-card rounded-2xl p-4 interactive-panel">
+      <div class="flex flex-col gap-3 text-sm font-medium">
+        <a href="#story" class="mobile-nav-link px-3 py-2 rounded-xl hover:bg-white/5 text-cream/90">01. 品牌故事</a>
+        <a href="#camps" class="mobile-nav-link px-3 py-2 rounded-xl hover:bg-white/5 text-cream/90">02. 開團種類</a>
+        <a href="#schedule" class="mobile-nav-link px-3 py-2 rounded-xl hover:bg-white/5 text-cream/90">03. 集合地址與開團時間</a>
+        <a href="#brand-kit" class="mobile-nav-link px-3 py-2 rounded-xl hover:bg-white/5 text-cream/90">04. 品牌識別 Logo 下載</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Scrollytelling Stage -->
+  <main class="scroll-stage">
+
+    <!-- =========================================================
+         SECTION 1: HERO (FIRST SCREEN - CAMPUS GATE & INTERACTIVE GRASS)
+    ========================================================== -->
+    <section id="hero" class="min-h-screen flex flex-col justify-between pt-28 pb-10 px-4 sm:px-8 max-w-7xl mx-auto">
+      <div class="my-auto max-w-3xl">
+        <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full glass-card text-xs sm:text-sm text-amber-300 mb-6 interactive-panel">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+          <span>KAOHSIUNG CAMPUS OUTDOOR CLUB • 2026–2027 新季開團中</span>
+        </div>
+
+        <h1 class="font-display font-black text-4xl sm:text-6xl lg:text-7xl tracking-tight leading-[1.12] text-cream drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
+          rssh camp<br />
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-terracotta-500 font-serif font-bold text-3xl sm:text-5xl lg:text-6xl">
+            從校園出發，走進無邊際的草原
+          </span>
+        </h1>
+
+        <p class="mt-6 text-base sm:text-lg text-cream/85 max-w-xl leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+          告別高雄午後的悶熱與期中考卷。背起行囊穿過紅磚校門，沿著南台灣的晚風與草浪，我們在滿天星斗與營火旁重新認識彼此。
+        </p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-4 interactive-panel">
+          <button onclick="openBookingModal('週末輕露營｜免裝備新手團')" class="px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-sm sm:text-base transition-all shadow-xl shadow-amber-500/30 flex items-center gap-2 cursor-pointer">
+            <span>預約下一趟草原出走</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+          </button>
+          <a href="#story" class="px-6 py-3.5 rounded-2xl glass-card hover:bg-white/10 text-cream font-medium text-sm sm:text-base transition-all flex items-center gap-2">
+            <span>一鏡到底探索路線</span>
+            <i data-lucide="compass" class="w-4 h-4 text-amber-400"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Interactive Cursor & Scroll Hint Bar -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-8">
+        <div class="glass-card px-4 py-2.5 rounded-2xl flex items-center gap-3 text-xs sm:text-sm text-cream/90 interactive-panel">
+          <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <p class="font-bold text-amber-300">互動體驗提示</p>
+            <p class="text-cream/75">移動游標（或滑動螢幕）拂過草地會揚起金色沙塵；向下捲動展開「校園 → 草原」一鏡到底旅程。</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-cream/75 animate-float self-end sm:self-center">
+          <span>向下捲動啟程</span>
+          <i data-lucide="chevrons-down" class="w-4 h-4 text-amber-400"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SPACER TRANSITION 1: WALKING OUT OF THE CAMPUS ARCHWAY
+    ========================================================== -->
+    <div class="h-[42vh] flex items-center justify-center px-4">
+      <div class="glass-card px-5 py-3 rounded-full text-xs sm:text-sm text-cream/85 tracking-wide flex items-center gap-2.5">
+        <i data-lucide="footprints" class="w-4 h-4 text-terracotta-500"></i>
+        <span>穿過鳳山紅磚校門，夕陽正沿著椰林大道向南延伸…</span>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         SECTION 2: BRAND STORY (品牌故事 - TRAIL TO HIGHLAND)
+    ========================================================== -->
+    <section id="story" class="min-h-screen flex items-center py-20 px-4 sm:px-8 max-w-7xl mx-auto">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center w-full">
+        <!-- Left Story Card -->
+        <div class="lg:col-span-6 glass-card-warm rounded-3xl p-7 sm:p-10 interactive-panel">
+          <div class="flex items-center gap-2 text-amber-400 text-xs font-bold tracking-widest uppercase mb-3">
+            <i data-lucide="flame" class="w-4 h-4"></i>
+            <span>BRAND STORY • 品牌故事</span>
+          </div>
+          <h2 class="font-serif font-bold text-2xl sm:text-4xl text-cream leading-snug">
+            誕生於高雄校園樹蔭下，<br />一群不想被課表困住的年輕靈魂
+          </h2>
+          <div class="mt-6 space-y-4 text-sm sm:text-base text-cream/85 leading-relaxed">
+            <p>
+              <strong class="text-amber-300">rssh camp</strong> 始於幾個高雄學生在放學後的突發奇想：「如果週末不待在冷氣房或市區咖啡廳，直接從校門口出發去吹南台灣的山風，會是什麼樣子？」
+            </p>
+            <p>
+              我們把校園裡最純粹的社團熱血，帶進屏東大武山腳下的秘境草坡、高屏溪畔的夕陽河谷，以及台南左鎮的星空草原。沒有繁瑣的裝備門檻，只有互相幫忙搭帳的默契、卡式爐上的熱湯，與吉他弦聲裡的深夜長談。
+            </p>
+          </div>
+
+          <!-- Key Metrics -->
+          <div class="mt-8 pt-6 border-t border-white/10 grid grid-cols-3 gap-4">
+            <div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-amber-400">48+</div>
+              <div class="text-xs text-cream/70 mt-1">高屏秘境開團場次</div>
+            </div>
+            <div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-emerald-400">620+</div>
+              <div class="text-xs text-cream/70 mt-1">校園夥伴同行紀錄</div>
+            </div>
+            <div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-terracotta-500">100%</div>
+              <div class="text-xs text-cream/70 mt-1">無痕山林 LNT 實踐</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Empty Space intentionally left open so user sees the 3D trail & swaying grass -->
+        <div class="lg:col-span-6 flex flex-col items-end justify-end h-full">
+          <div class="glass-card rounded-2xl p-5 max-w-sm interactive-panel">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
+                <i data-lucide="wind" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-sm text-cream">南國晚風與草浪聲學</h3>
+                <p class="text-xs text-cream/75 mt-1 leading-relaxed">
+                  每一場 rssh camp 都精選具備開闊草地與低光害視野的合法營地，讓第一次露營的同學也能安心睡在銀河底下。
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SPACER TRANSITION 2: ENTERING THE OPEN GRASSLAND & CAMPFIRE
+    ========================================================== -->
+    <div class="h-[42vh] flex items-center justify-center px-4">
+      <div class="glass-card px-5 py-3 rounded-full text-xs sm:text-sm text-amber-300 tracking-wide flex items-center gap-2.5">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>樹林盡頭豁然開朗——歡迎來到無邊際草原營火區</span>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         SECTION 3: CAMP TYPES (開團種類)
+    ========================================================== -->
+    <section id="camps" class="min-h-screen py-20 px-4 sm:px-8 max-w-7xl mx-auto">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+        <div class="glass-card rounded-3xl p-6 sm:p-8 max-w-2xl interactive-panel">
+          <span class="text-xs font-bold tracking-widest uppercase text-amber-400">EXPEDITION LINEUP • 開團種類</span>
+          <h2 class="font-serif font-bold text-2xl sm:text-4xl text-cream mt-2">
+            四種為校園節奏設計的露營企劃
+          </h2>
+          <p class="text-sm text-cream/80 mt-2">
+            無論你是完全沒有裝備的露營小白，還是想在畢業前夕來場熱血野炊，都能找到最適合你的梯次。
+          </p>
+        </div>
+
+        <div class="glass-card px-4 py-3 rounded-2xl text-xs text-cream/80 interactive-panel self-start md:self-end">
+          <span class="text-amber-400 font-bold">✦ 學生專屬優惠：</span>憑在學學生證或校友推薦碼，全系列折抵 NT$ 200
+        </div>
+      </div>
+
+      <!-- 4 Camp Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- Card 1 -->
+        <article class="glass-card rounded-3xl p-6 flex flex-col justify-between hover:border-amber-400/50 transition-all group interactive-panel">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">入門首選</span>
+              <span class="text-xs text-cream/65 font-display">2天1夜</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 mb-4 group-hover:scale-105 transition-transform">
+              <i data-lucide="tent" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-xl text-cream">週末輕露營｜免裝備新手團</h3>
+            <p class="text-xs sm:text-sm text-cream/75 mt-3 leading-relaxed">
+              專為零經驗學生打造！從校園專車接駁到帳篷、睡墊、炊具全套備齊，週六早上出發、週日下午輕鬆返校。
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-cream/85">
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>含雙人帳篷＋充氣睡墊＋營燈</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>學長姐手把手搭帳教學</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>高屏近郊草原營地（車程 50 分）</li>
+            </ul>
+          </div>
+          <div class="mt-6 pt-5 border-t border-white/10">
+            <div class="flex items-baseline justify-between mb-3">
+              <span class="text-xs text-cream/65">學生團報價</span>
+              <span class="font-display font-bold text-xl text-amber-400">NT$ 1,680 <span class="text-xs font-normal text-cream/60">/人</span></span>
+            </div>
+            <button onclick="openBookingModal('週末輕露營｜免裝備新手團')" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-forest-950 text-cream font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+              選擇此梯次報名
+            </button>
+          </div>
+        </article>
+
+        <!-- Card 2 -->
+        <article class="glass-card-warm rounded-3xl p-6 flex flex-col justify-between hover:border-amber-400/70 transition-all group interactive-panel">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/25 text-amber-300 border border-amber-400/40">人氣最旺</span>
+              <span class="text-xs text-cream/65 font-display">週五夜衝</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 mb-4 group-hover:scale-105 transition-transform">
+              <i data-lucide="moon-star" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-xl text-cream">星空夜衝團｜高屏秘境草原</h3>
+            <p class="text-xs sm:text-sm text-cream/75 mt-3 leading-relaxed">
+              週五下課直接集合夜衝！避開白天暑氣，在無光害大草原架起天文望遠鏡，看銀河升起與日出雲海。
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-cream/85">
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400 shrink-0"></i>週五 19:30 高雄校門口發車</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400 shrink-0"></i>深夜手沖可可＋星空攝影教學</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400 shrink-0"></i>草原日出早午餐派對</li>
+            </ul>
+          </div>
+          <div class="mt-6 pt-5 border-t border-white/10">
+            <div class="flex items-baseline justify-between mb-3">
+              <span class="text-xs text-cream/65">學生團報價</span>
+              <span class="font-display font-bold text-xl text-amber-400">NT$ 1,950 <span class="text-xs font-normal text-cream/60">/人</span></span>
+            </div>
+            <button onclick="openBookingModal('星空夜衝團｜高屏秘境草原')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+              選擇此梯次報名
+            </button>
+          </div>
+        </article>
+
+        <!-- Card 3 -->
+        <article class="glass-card rounded-3xl p-6 flex flex-col justify-between hover:border-amber-400/50 transition-all group interactive-panel">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-terracotta-500/25 text-orange-300 border border-terracotta-500/40">營火音樂</span>
+              <span class="text-xs text-cream/65 font-display">2天1夜</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-terracotta-500/20 border border-terracotta-500/40 flex items-center justify-center text-orange-300 mb-4 group-hover:scale-105 transition-transform">
+              <i data-lucide="flame-kindling" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-xl text-cream">山海野炊祭｜營火料理與民謠夜</h3>
+            <p class="text-xs sm:text-sm text-cream/75 mt-3 leading-relaxed">
+              結合高雄在地海味與山產食材的創意野炊競賽！夜晚圍著營火不插電彈唱，把整座草原變成青春音樂祭。
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-cream/85">
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>含豐盛海陸野炊食材箱</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>木吉他 Open Mic 營火晚會</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>專屬底片相機紀念合照</li>
+            </ul>
+          </div>
+          <div class="mt-6 pt-5 border-t border-white/10">
+            <div class="flex items-baseline justify-between mb-3">
+              <span class="text-xs text-cream/65">學生團報價</span>
+              <span class="font-display font-bold text-xl text-amber-400">NT$ 2,280 <span class="text-xs font-normal text-cream/60">/人</span></span>
+            </div>
+            <button onclick="openBookingModal('山海野炊祭｜營火料理與民謠夜')" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-forest-950 text-cream font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+              選擇此梯次報名
+            </button>
+          </div>
+        </article>
+
+        <!-- Card 4 -->
+        <article class="glass-card rounded-3xl p-6 flex flex-col justify-between hover:border-amber-400/50 transition-all group interactive-panel">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">深度遠征</span>
+              <span class="text-xs text-cream/65 font-display">3天2夜</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 mb-4 group-hover:scale-105 transition-transform">
+              <i data-lucide="mountain-snow" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-xl text-cream">畢業季遠征｜跨縣市高山草原</h3>
+            <p class="text-xs sm:text-sm text-cream/75 mt-3 leading-relaxed">
+              寒暑假與畢業季限定長征！從高雄一路向南或向東，走進南橫或恒春半島海角草原，寫下最難忘的青春里程碑。
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-cream/85">
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>專業高山領隊與保險全覆蓋</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>秘境古道輕健行＋野溪冷泉</li>
+              <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>客製化 rssh camp 紀念布章</li>
+            </ul>
+          </div>
+          <div class="mt-6 pt-5 border-t border-white/10">
+            <div class="flex items-baseline justify-between mb-3">
+              <span class="text-xs text-cream/65">學生團報價</span>
+              <span class="font-display font-bold text-xl text-amber-400">NT$ 3,480 <span class="text-xs font-normal text-cream/60">/人</span></span>
+            </div>
+            <button onclick="openBookingModal('畢業季遠征｜跨縣市高山草原')" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-forest-950 text-cream font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+              選擇此梯次報名
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 4: LOCATION & SCHEDULE (集合地址與開團時間)
+    ========================================================== -->
+    <section id="schedule" class="py-20 px-4 sm:px-8 max-w-7xl mx-auto">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Left: Meeting Point & Address -->
+        <div class="lg:col-span-5 glass-card-warm rounded-3xl p-7 sm:p-8 flex flex-col justify-between interactive-panel">
+          <div>
+            <span class="text-xs font-bold tracking-widest uppercase text-amber-400">MEETING POINT • 集合地址</span>
+            <h2 class="font-serif font-bold text-2xl sm:text-3xl text-cream mt-2">
+              從我們最熟悉的高雄校園出發
+            </h2>
+            <p class="text-sm text-cream/80 mt-3 leading-relaxed">
+              所有梯次皆提供「校園集合專車接駁」與「自駕營地直接會合」雙軌制，同學下課背上背包就能直接上車。
+            </p>
+
+            <div class="mt-6 space-y-4">
+              <div class="p-4 rounded-2xl bg-forest-950/60 border border-white/10">
+                <div class="flex items-start gap-3">
+                  <i data-lucide="map-pin" class="w-5 h-5 text-terracotta-500 shrink-0 mt-0.5"></i>
+                  <div>
+                    <div class="text-xs text-amber-400 font-bold">第一集合點｜校園紅磚正門廣場</div>
+                    <div class="text-sm font-bold text-cream mt-0.5">830 高雄市鳳山區（rssh 校園正門口集合牌）</div>
+                    <div class="text-xs text-cream/65 mt-1">捷運鳳山站／大東站轉乘公車 5 分鐘可達，現場有領隊舉旗點名。</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-forest-950/60 border border-white/10">
+                <div class="flex items-start gap-3">
+                  <i data-lucide="bus" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <div class="text-xs text-emerald-400 font-bold">第二集合點｜高鐵左營站（外校夥伴接駁）</div>
+                    <div class="text-sm font-bold text-cream mt-0.5">813 高雄市左營區高鐵路 105 號（彩虹市集前）</div>
+                    <div class="text-xs text-cream/65 mt-1">方便跨校區大學生與外縣市朋友會合，發車時間較校園點晚 30 分鐘。</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-forest-950/60 border border-white/10">
+                <div class="flex items-start gap-3">
+                  <i data-lucide="clock" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <div class="text-xs text-amber-400 font-bold">常態發車時段</div>
+                    <div class="text-xs sm:text-sm text-cream/85 mt-1">
+                      • 週末兩日團：週六 <strong class="text-cream">08:30</strong> 校園發車 / 週日 <strong class="text-cream">16:30</strong> 返抵校園<br />
+                      • 星空夜衝團：週五 <strong class="text-cream">19:30</strong> 校園發車 / 週六 <strong class="text-cream">15:00</strong> 返抵校園
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <button onclick="copyMeetingAddress()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-cream text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer">
+              <i data-lucide="copy" class="w-4 h-4 text-amber-400"></i>
+              <span id="copy-addr-text">複製集合地址資訊</span>
+            </button>
+            <span class="text-xs text-cream/60">客服 IG：@rssh.camp.kh</span>
+          </div>
+        </div>
+
+        <!-- Right: 2026-2027 Schedule Table -->
+        <div class="lg:col-span-7 glass-card rounded-3xl p-7 sm:p-8 interactive-panel">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div>
+              <span class="text-xs font-bold tracking-widest uppercase text-emerald-400">2026–2027 SEASONAL SCHEDULE • 開團時間表</span>
+              <h3 class="font-serif font-bold text-2xl text-cream mt-1">近期出團梯次與剩餘名額</h3>
+            </div>
+            <span class="text-xs px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 self-start">
+              每梯滿 12 人即成團（上限 24 人）
+            </span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-white/15 text-xs text-cream/65">
+                  <th class="py-3 px-3">出團日期</th>
+                  <th class="py-3 px-3">企劃名稱</th>
+                  <th class="py-3 px-3 hidden sm:table-cell">營地路線</th>
+                  <th class="py-3 px-3">狀態</th>
+                  <th class="py-3 px-3 text-right">報名</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/10 text-xs sm:text-sm">
+                <tr class="hover:bg-white/5 transition-colors">
+                  <td class="py-4 px-3 font-display font-bold text-amber-300 whitespace-nowrap">2026/12/12 – 12/13</td>
+                  <td class="py-4 px-3 font-bold text-cream">週末輕露營｜免裝備新手團</td>
+                  <td class="py-4 px-3 text-cream/75 hidden sm:table-cell">屏東泰武・大武山麓草原</td>
+                  <td class="py-4 px-3"><span class="px-2.5 py-1 rounded-full text-[11px] bg-amber-500/20 text-amber-300">剩 4 席</span></td>
+                  <td class="py-4 px-3 text-right">
+                    <button onclick="openBookingModal('週末輕露營｜免裝備新手團', '2026/12/12 – 12/13')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs cursor-pointer">訂位</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-white/5 transition-colors">
+                  <td class="py-4 px-3 font-display font-bold text-amber-300 whitespace-nowrap">2026/12/25 – 12/26</td>
+                  <td class="py-4 px-3 font-bold text-cream">山海野炊祭｜聖誕營火民謠夜</td>
+                  <td class="py-4 px-3 text-cream/75 hidden sm:table-cell">高雄六龜・荖濃溪畔草坡</td>
+                  <td class="py-4 px-3"><span class="px-2.5 py-1 rounded-full text-[11px] bg-emerald-500/20 text-emerald-300">熱烈招募</span></td>
+                  <td class="py-4 px-3 text-right">
+                    <button onclick="openBookingModal('山海野炊祭｜營火料理與民謠夜', '2026/12/25 – 12/26')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs cursor-pointer">訂位</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-white/5 transition-colors">
+                  <td class="py-4 px-3 font-display font-bold text-amber-300 whitespace-nowrap">2027/01/15 – 01/16</td>
+                  <td class="py-4 px-3 font-bold text-cream">星空夜衝團｜期末考解放場</td>
+                  <td class="py-4 px-3 text-cream/75 hidden sm:table-cell">台南左鎮・月世界高地草原</td>
+                  <td class="py-4 px-3"><span class="px-2.5 py-1 rounded-full text-[11px] bg-emerald-500/20 text-emerald-300">熱烈招募</span></td>
+                  <td class="py-4 px-3 text-right">
+                    <button onclick="openBookingModal('星空夜衝團｜高屏秘境草原', '2027/01/15 – 01/16')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs cursor-pointer">訂位</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-white/5 transition-colors">
+                  <td class="py-4 px-3 font-display font-bold text-amber-300 whitespace-nowrap">2027/02/20 – 02/22</td>
+                  <td class="py-4 px-3 font-bold text-cream">畢業季遠征｜恒春海角大草原</td>
+                  <td class="py-4 px-3 text-cream/75 hidden sm:table-cell">屏東滿州・太平洋海景草坡</td>
+                  <td class="py-4 px-3"><span class="px-2.5 py-1 rounded-full text-[11px] bg-sky-500/20 text-sky-300">早鳥開放</span></td>
+                  <td class="py-4 px-3 text-right">
+                    <button onclick="openBookingModal('畢業季遠征｜跨縣市高山草原', '2027/02/20 – 02/22')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs cursor-pointer">訂位</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Packing Quick Checklist -->
+          <div class="mt-6 p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+                <i data-lucide="backpack" class="w-5 h-5"></i>
+              </div>
+              <div class="text-xs text-cream/80">
+                <strong class="text-cream">個人輕裝建議：</strong>僅需攜帶個人換洗衣物、保暖外套（南台灣山區夜晚約 14–18°C）、環保餐具與健保卡，其餘露營裝備皆可由團隊提供。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 5: BRAND IDENTITY & DOWNLOADABLE SVG LOGO
+    ========================================================== -->
+    <section id="brand-kit" class="py-16 px-4 sm:px-8 max-w-7xl mx-auto">
+      <div class="glass-card rounded-3xl p-7 sm:p-10 interactive-panel">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-4 flex flex-col items-center justify-center p-6 rounded-2xl bg-forest-950/80 border border-amber-500/25">
+            <!-- High-res Display SVG Emblem -->
+            <svg id="downloadable-rssh-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" class="w-44 h-44 sm:w-52 sm:h-52 drop-shadow-[0_12px_30px_rgba(245,158,11,0.22)]">
+              <defs>
+                <linearGradient id="dlSunGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fbbf24" />
+                  <stop offset="100%" stop-color="#c85a32" />
+                </linearGradient>
+                <linearGradient id="dlTentGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#f6f3eb" />
+                  <stop offset="100%" stop-color="#d6cfc2" />
+                </linearGradient>
+                <linearGradient id="dlGrassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#22c55e" />
+                  <stop offset="50%" stop-color="#16a34a" />
+                  <stop offset="100%" stop-color="#f59e0b" />
+                </linearGradient>
+              </defs>
+              <!-- Outer Badge -->
+              <circle cx="120" cy="120" r="108" fill="#0c1410" stroke="url(#dlSunGrad)" stroke-width="6" />
+              <circle cx="120" cy="120" r="96" fill="none" stroke="rgba(246,243,235,0.2)" stroke-width="1.5" stroke-dasharray="5 5" />
+              <!-- Kaohsiung Warm Sun -->
+              <circle cx="120" cy="72" r="28" fill="url(#dlSunGrad)" opacity="0.95" />
+              <!-- Campus Red-Brick Archway Silhouette -->
+              <path d="M54 152 L54 104 Q120 64 186 104 L186 152" fill="none" stroke="#c85a32" stroke-width="4.5" stroke-linecap="round" opacity="0.82" />
+              <!-- Classic A-Frame Tent -->
+              <polygon points="120,80 62,158 178,158" fill="url(#dlTentGrad)" />
+              <polygon points="120,104 96,158 144,158" fill="#0c1410" />
+              <!-- Campfire Flame -->
+              <path d="M120 130 C126 138, 128 146, 120 152 C112 146, 114 138, 120 130 Z" fill="#f59e0b" />
+              <!-- Wind-Swaying Grassland Wave -->
+              <path d="M40 164 Q84 148 120 162 T200 160" fill="none" stroke="url(#dlGrassGrad)" stroke-width="7" stroke-linecap="round" />
+              <path d="M72 162 Q66 144 60 136 M96 160 Q94 142 90 134 M148 160 Q152 142 158 134" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round" />
+              <!-- Typography -->
+              <text x="120" y="194" text-anchor="middle" fill="#f6f3eb" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="23" letter-spacing="4">RSSH CAMP</text>
+              <text x="120" y="211" text-anchor="middle" fill="#fbbf24" font-family="Noto Sans TC, sans-serif" font-weight="500" font-size="9.5" letter-spacing="2.5">KAOHSIUNG CAMPUS</text>
+            </svg>
+          </div>
+
+          <div class="lg:col-span-8 space-y-4">
+            <span class="text-xs font-bold tracking-widest uppercase text-amber-400">BRAND IDENTITY • 專屬品牌識別設計</span>
+            <h3 class="font-serif font-bold text-2xl sm:text-3xl text-cream">
+              「紅磚拱門 × 暖陽帳篷 × 隨風草浪」品牌徽章
+            </h3>
+            <p class="text-sm text-cream/80 leading-relaxed">
+              為 <strong class="text-cream">rssh camp</strong> 量身打造的向量品牌識別：外圈紅磚色拱門線條象徵高雄校園的起點；中央白色三角帳篷與暖橘營火代表野外歸屬感；下方綠色漸層波浪與草葉則呼應「從校園走到草原」的核心意象。可直接下載純淨 SVG 向量檔用於隊旗、貼紙或營服印製。
+            </p>
+            <div class="pt-2 flex flex-wrap items-center gap-3">
+              <button onclick="downloadLogoSVG()" class="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>下載 rssh-camp-logo.svg 向量檔</span>
+              </button>
+              <button onclick="openBookingModal('週末輕露營｜免裝備新手團')" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-cream font-bold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer">
+                <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-400"></i>
+                <span>立即預約最近梯次</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FOOTER
+    ========================================================== -->
+    <footer class="py-12 px-4 sm:px-8 max-w-7xl mx-auto">
+      <div class="glass-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 interactive-panel">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400 font-display font-bold">
+            RC
+          </div>
+          <div>
+            <div class="font-display font-bold text-cream">rssh camp｜高雄 rssh 校園露營旅遊團</div>
+            <div class="text-xs text-cream/65">高雄市鳳山區校園出發 • 無痕山林校園戶外社群</div>
+          </div>
+        </div>
+        <div class="text-xs text-cream/60 text-center md:text-right">
+          © 2026–2027 rssh camp Kaohsiung. All rights reserved.
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =========================================================
+       INTERACTIVE BOOKING MODAL (訂位參加系統)
+  ========================================================== -->
+  <div id="booking-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-forest-950/80 backdrop-blur-md">
+    <div class="glass-card-warm rounded-3xl max-w-lg w-full p-6 sm:p-8 relative max-h-[92vh] overflow-y-auto">
+      <button onclick="closeBookingModal()" aria-label="關閉訂位視窗" class="absolute top-5 right-5 w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-cream cursor-pointer">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Form State -->
+      <div id="booking-form-view">
+        <div class="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+          <i data-lucide="tent" class="w-4 h-4"></i>
+          <span>RSSH CAMP RESERVATION</span>
+        </div>
+        <h3 id="modal-title" class="font-serif font-bold text-2xl text-cream mt-1">預約參加露營梯次</h3>
+        <p class="text-xs text-cream/75 mt-1">填寫以下資訊完成預留席次，領隊將於 24 小時內寄送行前通知與集合群組連結。</p>
+
+        <form id="booking-form" class="mt-5 space-y-4">
+          <div>
+            <label for="camp-select" class="block text-xs font-bold text-cream/85 mb-1.5">選擇開團種類</label>
+            <select id="camp-select" class="w-full px-3.5 py-2.5 rounded-xl bg-forest-950/80 border border-white/15 text-sm text-cream focus:outline-none focus:border-amber-400">
+              <option value="週末輕露營｜免裝備新手團">週末輕露營｜免裝備新手團（NT$ 1,680/人）</option>
+              <option value="星空夜衝團｜高屏秘境草原">星空夜衝團｜高屏秘境草原（NT$ 1,950/人）</option>
+              <option value="山海野炊祭｜營火料理與民謠夜">山海野炊祭｜營火料理與民謠夜（NT$ 2,280/人）</option>
+              <option value="畢業季遠征｜跨縣市高山草原">畢業季遠征｜跨縣市高山草原（NT$ 3,480/人）</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="date-select" class="block text-xs font-bold text-cream/85 mb-1.5">出團日期梯次</label>
+              <select id="date-select" class="w-full px-3.5 py-2.5 rounded-xl bg-forest-950/80 border border-white/15 text-sm text-cream focus:outline-none focus:border-amber-400">
+                <option value="2026/12/12 – 12/13">2026/12/12 – 12/13</option>
+                <option value="2026/12/25 – 12/26">2026/12/25 – 12/26（聖誕場）</option>
+                <option value="2027/01/15 – 01/16">2027/01/15 – 01/16（期末解放）</option>
+                <option value="2027/02/20 – 02/22">2027/02/20 – 02/22（連假遠征）</option>
+              </select>
+            </div>
+            <div>
+              <label for="headcount-input" class="block text-xs font-bold text-cream/85 mb-1.5">報名人數</label>
+              <input id="headcount-input" type="number" min="1" max="12" value="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-forest-950/80 border border-white/15 text-sm text-cream focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="student-name" class="block text-xs font-bold text-cream/85 mb-1.5">代表人姓名 / 暱稱</label>
+              <input id="student-name" type="text" required placeholder="例如：陳同學 / 小宇" class="w-full px-3.5 py-2.5 rounded-xl bg-forest-950/80 border border-white/15 text-sm text-cream placeholder:text-cream/40 focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label for="student-contact" class="block text-xs font-bold text-cream/85 mb-1.5">聯絡手機 或 IG 帳號</label>
+              <input id="student-contact" type="text" required placeholder="0912-345-678 / @ig_id" class="w-full px-3.5 py-2.5 rounded-xl bg-forest-950/80 border border-white/15 text-sm text-cream placeholder:text-cream/40 focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <div>
+            <label for="pickup-select" class="block text-xs font-bold text-cream/85 mb-1.5">集合上車地點與裝備需求</label>
+            <select id="pickup-select" class="w-full px-3.5 py-2.5 rounded-xl bg-forest-950/80 border border-white/15 text-sm text-cream focus:outline-none focus:border-amber-400">
+              <option value="高雄市鳳山區校園正門口（免裝備全套租借）">高雄市鳳山區校園正門口（免裝備全套租借）</option>
+              <option value="高雄市鳳山區校園正門口（自備帳篷睡袋）">高雄市鳳山區校園正門口（自備帳篷睡袋）</option>
+              <option value="高鐵左營站接駁點（免裝備全套租借）">高鐵左營站接駁點（免裝備全套租借）</option>
+              <option value="自行前往營地會合">自行前往營地會合</option>
+            </select>
+          </div>
+
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-sm transition-all shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>送出訂位申請</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Success Confirmation State -->
+      <div id="booking-success-view" class="hidden text-center py-6 space-y-4">
+        <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 flex items-center justify-center mx-auto">
+          <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+        </div>
+        <h4 class="font-serif font-bold text-2xl text-cream">已成功為您預留草原席次！</h4>
+        <p id="booking-summary-text" class="text-xs sm:text-sm text-cream/80 leading-relaxed bg-forest-950/70 p-4 rounded-2xl border border-white/10"></p>
+        <p class="text-xs text-amber-300">訂位編號：<span id="booking-code" class="font-display font-bold"></span>（請截圖保存）</p>
+        <button onclick="closeBookingModal()" class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-forest-950 font-bold text-sm cursor-pointer">
+          返回草原旅程
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-banner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden glass-card-warm px-5 py-3 rounded-full text-xs sm:text-sm text-amber-300 font-medium shadow-2xl">
+    已複製集合地址資訊！
+  </div>
+
+  <!-- =========================================================
+       SCRIPTS: UI INTERACTIONS + THREE.JS WEBGL GRASS & DUST + GSAP SCROLL JOURNEY
+  ========================================================== -->
+  <script>
+    // Initialize Lucide icons safely
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    // Mobile Menu Toggle
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    if (mobileMenuBtn && mobileMenu) {
+      mobileMenuBtn.addEventListener('click', () => {
+        mobileMenu.classList.toggle('hidden');
+      });
+      document.querySelectorAll('.mobile-nav-link').forEach(link => {
+        link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+      });
+    }
+
+    // Toast helper
+    function showToast(message) {
+      const toast = document.getElementById('toast-banner');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    // Copy meeting address using fallback-friendly execCommand
+    function copyMeetingAddress() {
+      const text = 'rssh camp 集合點：高雄市鳳山區校園紅磚正門口廣場（週六 08:30 / 週五夜衝 19:30 發車）';
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製高雄校園集合地址資訊！');
+      } catch (err) {
+        showToast('集合點：高雄市鳳山區校園正門口廣場');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // Downloadable Custom SVG Logo
+    function downloadLogoSVG() {
+      const svgEl = document.getElementById('downloadable-rssh-logo');
+      if (!svgEl) return;
+      const serializer = new XMLSerializer();
+      const svgString = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(svgEl);
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'rssh-camp-logo.svg';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('已下載 rssh-camp-logo.svg 品牌向量檔！');
+    }
+
+    // Booking Modal Controls
+    const bookingModal = document.getElementById('booking-modal');
+    const bookingFormView = document.getElementById('booking-form-view');
+    const bookingSuccessView = document.getElementById('booking-success-view');
+    const bookingForm = document.getElementById('booking-form');
+
+    function openBookingModal(campName, dateStr) {
+      if (!bookingModal) return;
+      bookingFormView.classList.remove('hidden');
+      bookingSuccessView.classList.add('hidden');
+
+      const campSelect = document.getElementById('camp-select');
+      const dateSelect = document.getElementById('date-select');
+      if (campName && campSelect) {
+        for (let i = 0; i < campSelect.options.length; i++) {
+          if (campSelect.options[i].value === campName) {
+            campSelect.selectedIndex = i;
+            break;
+          }
+        }
+      }
+      if (dateStr && dateSelect) {
+        for (let i = 0; i < dateSelect.options.length; i++) {
+          if (dateSelect.options[i].value === dateStr) {
+            dateSelect.selectedIndex = i;
+            break;
+          }
+        }
+      }
+      bookingModal.classList.remove('hidden');
+      bookingModal.classList.add('flex');
+    }
+
+    function closeBookingModal() {
+      if (!bookingModal) return;
+      bookingModal.classList.add('hidden');
+      bookingModal.classList.remove('flex');
+    }
+
+    if (bookingModal) {
+      bookingModal.addEventListener('click', (e) => {
+        if (e.target === bookingModal) closeBookingModal();
+      });
+    }
+
+    if (bookingForm) {
+      bookingForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const camp = document.getElementById('camp-select').value;
+        const date = document.getElementById('date-select').value;
+        const count = document.getElementById('headcount-input').value;
+        const name = document.getElementById('student-name').value.trim();
+        const contact = document.getElementById('student-contact').value.trim();
+        const pickup = document.getElementById('pickup-select').value;
+
+        const randomCode = 'RSSH-' + Math.floor(100000 + Math.random() * 900000);
+        document.getElementById('booking-code').textContent = randomCode;
+        document.getElementById('booking-summary-text').innerHTML =
+          `<strong>${name}</strong>（${contact}）您好！<br/>` +
+          `已登記 <strong>${camp}</strong><br/>` +
+          `梯次日期：${date} ｜ 人數：${count} 位<br/>` +
+          `集合方式：${pickup}`;
+
+        bookingFormView.classList.add('hidden');
+        bookingSuccessView.classList.remove('hidden');
+      });
+    }
+
+    /* =========================================================================
+       THREE.JS WEBGL SCENE:
+       1. Thousands of Instanced 3D Grass Blades swaying in wind via Custom Shader
+       2. Interactive Raycast Cursor Disturbing Grass + Kicking Up Golden Dust Particles
+       3. Continuous Scroll-Driven Camera Journey ("Campus Gate" -> "Trail" -> "Open Grassland & Campfire")
+    ========================================================================= */
+    window.addEventListener('load', () => {
+      const canvas = document.getElementById('webgl-canvas');
+      if (!canvas || !window.THREE) return;
+
+      try {
+        const renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+
+        const scene = new THREE.Scene();
+        const skyColorStart = new THREE.Color('#191418'); // Warm Kaohsiung twilight campus
+        const skyColorMid   = new THREE.Color('#101c16'); // Forest trail dusk
+        const skyColorEnd   = new THREE.Color('#091310'); // Open grassland starlit night
+        scene.background = skyColorStart.clone();
+        scene.fog = new THREE.FogExp2('#191418', 0.024);
+
+        const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 180);
+        camera.position.set(0, 2.3, 18);
+
+        // Lighting: Warm Sunset/Campfire + Cool Sky Hemisphere
+        const hemiLight = new THREE.HemisphereLight('#ffd8a8', '#0d1f15', 0.95);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight('#ff9e44', 1.45);
+        sunLight.position.set(-14, 16, -25);
+        scene.add(sunLight);
+
+        // Campfire Point Light at the Grassland Destination (z = -46)
+        const campfireLight = new THREE.PointLight('#ff8c24', 3.4, 28, 1.6);
+        campfireLight.position.set(0, 1.5, -46);
+        scene.add(campfireLight);
+
+        // Ground Plane with Path & Grass Terrain
+        const groundGeo = new THREE.PlaneGeometry(140, 160, 48, 48);
+        groundGeo.rotateX(-Math.PI / 2);
+        const posAttr = groundGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+          const gx = posAttr.getX(i);
+          const gz = posAttr.getZ(i);
+          // Gentle rolling hills away from the central walking trail
+          const pathClearance = Math.min(1, Math.abs(gx) / 6.0);
+          const hill = (Math.sin(gx * 0.12) * Math.cos(gz * 0.09) * 1.15) * pathClearance;
+          posAttr.setY(i, hill);
+        }
+        groundGeo.computeVertexNormals();
+
+        const groundMat = new THREE.MeshStandardMaterial({
+          color: '#111e16',
+          roughness: 0.92,
+          metalness: 0.04
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.position.z = -24;
+        scene.add(ground);
+
+        // Subtle dirt/brick campus walkway leading into the grassland trail
+        const trailGeo = new THREE.PlaneGeometry(3.6, 85, 8, 40);
+        trailGeo.rotateX(-Math.PI / 2);
+        const trailMat = new THREE.MeshStandardMaterial({
+          color: '#2c221c',
+          roughness: 0.95
+        });
+        const trail = new THREE.Mesh(trailGeo, trailMat);
+        trail.position.set(0, 0.03, -12);
+        scene.add(trail);
+
+        /* -------------------------------------------------------------------
+           SCENE LANDMARKS ALONG THE "一鏡到底" PATH:
+           1. z = +10: Kaohsiung Campus Red-Brick Archway & Palm/Banyan Silhouettes
+           2. z = -12 to -30: Winding Woodland Trail Trees
+           3. z = -46: Open Grassland Campfire, Glowing Tent Silhouettes & Starry Sky
+        ------------------------------------------------------------------- */
+        const landmarkGroup = new THREE.Group();
+        scene.add(landmarkGroup);
+
+        // 1. Campus Red-Brick Archway (z = 10)
+        const brickMat = new THREE.MeshStandardMaterial({ color: '#9e4326', roughness: 0.85 });
+        const trimMat  = new THREE.MeshStandardMaterial({ color: '#e6dcc8', roughness: 0.7 });
+
+        const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 5.2, 1.3), brickMat);
+        leftPillar.position.set(-4.2, 2.6, 10);
+        const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 5.2, 1.3), brickMat);
+        rightPillar.position.set(4.2, 2.6, 10);
+
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.9, 1.5), brickMat);
+        topBeam.position.set(0, 5.4, 10);
+        const topCap = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.25, 1.7), trimMat);
+        topCap.position.set(0, 5.95, 10);
+
+        landmarkGroup.add(leftPillar, rightPillar, topBeam, topCap);
+
+        // Stylized Campus Palm / Banyan Trees along campus & trail
+        const trunkMat = new THREE.MeshStandardMaterial({ color: '#2b211a', roughness: 0.9 });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: '#163022', roughness: 0.85 });
+
+        function createStylizedTree(x, z, scale = 1) {
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.32 * scale, 4.2 * scale, 7), trunkMat);
+          trunk.position.y = 2.1 * scale;
+          tree.add(trunk);
+
+          const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 * scale, 1), foliageMat);
+          crown1.position.set(0, 4.4 * scale, 0);
+          const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25 * scale, 1), foliageMat);
+          crown2.position.set(0.9 * scale, 3.9 * scale, 0.5 * scale);
+          tree.add(crown1, crown2);
+
+          tree.position.set(x, 0, z);
+          landmarkGroup.add(tree);
+        }
+
+        // Campus & Trail Trees
+        createStylizedTree(-7.5, 8, 1.15);
+        createStylizedTree(7.8, 7, 1.2);
+        createStylizedTree(-6.2, -4, 1.3);
+        createStylizedTree(6.8, -9, 1.25);
+        createStylizedTree(-8.5, -20, 1.4);
+        createStylizedTree(8.2, -24, 1.35);
+
+        // 3. Open Grassland Destination: Glowing A-Frame Tents & Campfire (z = -46)
+        function createGlowingTent(x, z, rotY, scale = 1) {
+          const tentGroup = new THREE.Group();
+          const tentGeo = new THREE.ConeGeometry(2.2 * scale, 2.4 * scale, 4);
+          tentGeo.rotateY(Math.PI / 4);
+          const tentMat = new THREE.MeshStandardMaterial({
+            color: '#f59e0b',
+            emissive: '#d97706',
+            emissiveIntensity: 0.55,
+            roughness: 0.6
+          });
+          const tent = new THREE.Mesh(tentGeo, tentMat);
+          tent.position.y = 1.2 * scale;
+          tentGroup.add(tent);
+          tentGroup.position.set(x, 0, z);
+          tentGroup.rotation.y = rotY;
+          landmarkGroup.add(tentGroup);
+        }
+
+        createGlowingTent(-5.5, -47, 0.45, 1.05);
+        createGlowingTent(6.2, -48, -0.55, 1.15);
+        createGlowingTent(-9.5, -54, 0.25, 0.95);
+
+        // Campfire Logs & Animated Flame Core at (0, 0, -45)
+        const fireGroup = new THREE.Group();
+        fireGroup.position.set(0, 0, -45);
+        for (let i = 0; i < 4; i++) {
+          const log = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.13, 1.5, 6),
+            trunkMat
+          );
+          log.position.y = 0.15;
+          log.rotation.z = Math.PI / 2.4;
+          log.rotation.y = (i * Math.PI) / 2;
+          fireGroup.add(log);
+        }
+        const flameMat = new THREE.MeshBasicMaterial({ color: '#ffae34' });
+        const flameMesh = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 7), flameMat);
+        flameMesh.position.y = 0.7;
+        fireGroup.add(flameMesh);
+        landmarkGroup.add(fireGroup);
+
+        // Starry Sky Particles in the upper atmosphere
+        const starCount = 750;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          starPositions[i * 3] = (Math.random() - 0.5) * 140;
+          starPositions[i * 3 + 1] = 10 + Math.random() * 48;
+          starPositions[i * 3 + 2] = -85 + Math.random() * 110;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: '#fef3c7',
+          size: 0.24,
+          transparent: true,
+          opacity: 0.75
+        });
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+
+        /* -------------------------------------------------------------------
+           INSTANCED 3D GRASS FIELD WITH CUSTOM WIND + CURSOR INTERACTION SHADER
+        ------------------------------------------------------------------- */
+        const BLADE_COUNT = 26000;
+        const bladeGeo = new THREE.PlaneGeometry(0.11, 1.15, 1, 4);
+        bladeGeo.translate(0, 0.575, 0); // Anchor bottom at y = 0
+
+        // Taper grass tip vertices
+        const bPos = bladeGeo.attributes.position;
+        for (let i = 0; i < bPos.count; i++) {
+          const yNorm = bPos.getY(i) / 1.15;
+          bPos.setX(i, bPos.getX(i) * (1.0 - yNorm * 0.88));
+        }
+        bladeGeo.computeVertexNormals();
+
+        const grassUniforms = {
+          uTime: { value: 0 },
+          uCursorWorld: { value: new THREE.Vector3(0, -100, 0) },
+          uCursorVelocity: { value: 0 },
+          uSunColor: { value: new THREE.Color('#fbbf24') },
+          uBaseColor: { value: new THREE.Color('#0f291c') },
+          uTipColor: { value: new THREE.Color('#4ade80') }
+        };
+
+        const grassMat = new THREE.ShaderMaterial({
+          uniforms: grassUniforms,
+          side: THREE.DoubleSide,
+          vertexShader: `
+            uniform float uTime;
+            uniform vec3 uCursorWorld;
+            uniform float uCursorVelocity;
+
+            varying float vHeight;
+            varying float vDisturb;
+            varying vec3 vWorldPos;
+
+            void main() {
+              vHeight = uv.y;
+
+              vec4 instanceOrigin = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+              vec3 pos = position;
+
+              // Natural multi-layered wind wave across the field
+              float wave1 = sin(uTime * 1.85 + instanceOrigin.x * 0.35 + instanceOrigin.z * 0.28);
+              float wave2 = cos(uTime * 2.7 + instanceOrigin.z * 0.55 - instanceOrigin.x * 0.2);
+              float gust = (wave1 * 0.65 + wave2 * 0.35) * 0.34;
+
+              // Bend increases quadratically toward the tip of the grass blade
+              float bendFactor = vHeight * vHeight;
+              pos.x += gust * bendFactor;
+              pos.z += (wave2 * 0.16) * bendFactor;
+
+              // Cursor / Touch radial repulsion ("游標拂過草地")
+              vec3 toBlade = instanceOrigin.xyz - uCursorWorld;
+              toBlade.y = 0.0;
+              float dist = length(toBlade);
+              float radius = 3.4;
+              float influence = smoothstep(radius, 0.0, dist);
+
+              vDisturb = influence;
+              if (influence > 0.001) {
+                vec3 pushDir = normalize(toBlade + vec3(0.0001, 0.0, 0.0001));
+                float pushStrength = influence * (1.15 + min(uCursorVelocity * 0.4, 0.9));
+                pos.xz += pushDir.xz * pushStrength * bendFactor;
+                pos.y -= influence * 0.28 * bendFactor;
+              }
+
+              vec4 worldPosition = instanceMatrix * vec4(pos, 1.0);
+              vWorldPos = worldPosition.xyz;
+              gl_Position = projectionMatrix * viewMatrix * worldPosition;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uBaseColor;
+            uniform vec3 uTipColor;
+            uniform vec3 uSunColor;
+
+            varying float vHeight;
+            varying float vDisturb;
+            varying vec3 vWorldPos;
+
+            void main() {
+              // Gradient from deep moss root to sunlit emerald tip
+              vec3 col = mix(uBaseColor, uTipColor, pow(vHeight, 1.25));
+
+              // Warm golden rim light when wind or cursor parts the grass
+              float sunHighlight = smoothstep(0.45, 1.0, vHeight) * 0.35;
+              col = mix(col, uSunColor, sunHighlight + vDisturb * 0.38);
+
+              // Distance fog blend
+              float fogDepth = length(vWorldPos - cameraPosition);
+              float fogFactor = 1.0 - exp(-0.024 * 0.024 * fogDepth * fogDepth);
+              vec3 fogCol = vec3(0.055, 0.085, 0.07);
+              col = mix(col, fogCol, clamp(fogFactor, 0.0, 0.92));
+
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+
+        const grassInstanced = new THREE.InstancedMesh(bladeGeo, grassMat, BLADE_COUNT);
+        const dummy = new THREE.Object3D();
+
+        for (let i = 0; i < BLADE_COUNT; i++) {
+          // Distribute grass across campus lawn (z: 22) all the way to vast open grassland (z: -68)
+          const z = 22 - Math.random() * 90;
+          // Open grassland widens significantly past z = -25
+          const spreadX = z < -25 ? 46 : 26;
+          let x = (Math.random() - 0.5) * spreadX * 2;
+
+          // Keep central stone/dirt walking path slightly sparser
+          if (Math.abs(x) < 1.55 && z > -42) {
+            x += (x >= 0 ? 1.6 : -1.6) * (0.4 + Math.random() * 0.8);
+          }
+          // Keep campfire clearing open around (0, -45)
+          const distToFire = Math.hypot(x, z + 45);
+          if (distToFire < 3.4) {
+            x += (x >= 0 ? 3.5 : -3.5);
+          }
+
+          const pathClearance = Math.min(1, Math.abs(x) / 6.0);
+          const y = (Math.sin(x * 0.12) * Math.cos((z + 24) * 0.09) * 1.15) * pathClearance;
+
+          dummy.position.set(x, y, z);
+          dummy.rotation.y = Math.random() * Math.PI * 2;
+          const scaleH = 0.65 + Math.random() * 0.95;
+          const scaleW = 0.8 + Math.random() * 0.6;
+          dummy.scale.set(scaleW, scaleH, scaleW);
+          dummy.updateMatrix();
+          grassInstanced.setMatrixAt(i, dummy.matrix);
+        }
+        grassInstanced.instanceMatrix.needsUpdate = true;
+        scene.add(grassInstanced);
+
+        /* -------------------------------------------------------------------
+           CURSOR DUST / SAND PARTICLE SYSTEM ("游標移過會起沙塵")
+        ------------------------------------------------------------------- */
+        const DUST_COUNT = 420;
+        const dustPositions = new Float32Array(DUST_COUNT * 3);
+        const dustVelocities = [];
+        const dustLife = new Float32Array(DUST_COUNT);
+
+        for (let i = 0; i < DUST_COUNT; i++) {
+          dustPositions[i * 3] = 0;
+          dustPositions[i * 3 + 1] = -50;
+          dustPositions[i * 3 + 2] = 0;
+          dustVelocities.push(new THREE.Vector3());
+          dustLife[i] = 0;
+        }
+
+        const dustGeo = new THREE.BufferGeometry();
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+
+        const dustMat = new THREE.PointsMaterial({
+          color: '#fbbf24',
+          size: 0.22,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+
+        const dustPoints = new THREE.Points(dustGeo, dustMat);
+        scene.add(dustPoints);
+
+        let dustCursorIdx = 0;
+        function spawnDustBurst(origin, moveDir, speed) {
+          const burstAmount = Math.min(14, Math.max(3, Math.floor(speed * 18)));
+          for (let b = 0; b < burstAmount; b++) {
+            const idx = dustCursorIdx % DUST_COUNT;
+            dustCursorIdx++;
+
+            dustPositions[idx * 3]     = origin.x + (Math.random() - 0.5) * 1.1;
+            dustPositions[idx * 3 + 1] = Math.max(0.12, origin.y + Math.random() * 0.45);
+            dustPositions[idx * 3 + 2] = origin.z + (Math.random() - 0.5) * 1.1;
+
+            dustVelocities[idx].set(
+              moveDir.x * (0.8 + Math.random() * 1.6) + (Math.random() - 0.5) * 1.4,
+              0.7 + Math.random() * 1.6,
+              moveDir.z * (0.8 + Math.random() * 1.6) + (Math.random() - 0.5) * 1.4
+            );
+            dustLife[idx] = 1.0;
+          }
+        }
+
+        // Raycaster to project mouse/touch onto the grass plane
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2(-99, -99);
+        const hitPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
+        const currentCursorWorld = new THREE.Vector3(0, -100, 0);
+        const prevCursorWorld = new THREE.Vector3(0, -100, 0);
+        let hasValidCursor = false;
+
+        function handlePointerMove(clientX, clientY) {
+          pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+          pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hitPoint = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(hitPlane, hitPoint)) {
+            if (!hasValidCursor) {
+              prevCursorWorld.copy(hitPoint);
+              hasValidCursor = true;
+            }
+            const delta = hitPoint.clone().sub(prevCursorWorld);
+            const speed = delta.length();
+            currentCursorWorld.copy(hitPoint);
+            grassUniforms.uCursorWorld.value.copy(hitPoint);
+            grassUniforms.uCursorVelocity.value = Math.min(speed * 2.5, 2.2);
+
+            if (speed > 0.04) {
+              const dir = delta.normalize();
+              spawnDustBurst(hitPoint, dir, speed);
+            }
+            prevCursorWorld.copy(hitPoint);
+          }
+        }
+
+        window.addEventListener('mousemove', (e) => {
+          handlePointerMove(e.clientX, e.clientY);
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches.length > 0) {
+            handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+
+        /* -------------------------------------------------------------------
+           GSAP SCROLLTRIGGER: CONTINUOUS "一鏡到底" CAMERA JOURNEY
+           Scroll 0% -> Campus Archway (z = 18)
+           Scroll 45% -> Woodland Trail (z = -12)
+           Scroll 100% -> Open Grassland & Glowing Campfire (z = -37)
+        ------------------------------------------------------------------- */
+        const stageLabel = document.getElementById('stage-label');
+        const stageDot = document.getElementById('stage-dot');
+        const progressBar = document.getElementById('scroll-progress-bar');
+
+        if (window.gsap && window.ScrollTrigger) {
+          gsap.registerPlugin(ScrollTrigger);
+
+          const journeyState = { progress: 0 };
+
+          gsap.to(journeyState, {
+            progress: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: document.body,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: 1.1,
+              onUpdate: (self) => {
+                const p = self.progress;
+
+                // Update right-edge progress indicator
+                if (progressBar) {
+                  progressBar.style.height = `${Math.round(p * 100)}%`;
+                }
+                if (stageLabel && stageDot) {
+                  if (p < 0.28) {
+                    stageLabel.textContent = '01｜校園紅磚門';
+                    stageDot.className = 'w-2 h-2 rounded-full bg-terracotta-500 shadow-[0_0_10px_#c85a32]';
+                  } else if (p < 0.65) {
+                    stageLabel.textContent = '02｜南國晚風步道';
+                    stageDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]';
+                  } else {
+                    stageLabel.textContent = '03｜無邊際草原營火';
+                    stageDot.className = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]';
+                  }
+                }
+
+                // Smooth camera flight along the continuous path
+                camera.position.z = 18 - p * 54; // 18 -> -36
+                camera.position.y = 2.3 + Math.sin(p * Math.PI) * 0.85 - p * 0.25;
+                camera.position.x = Math.sin(p * Math.PI * 1.5) * 1.4;
+
+                // Look slightly downward into the swaying grass and ahead toward the campfire
+                const lookZ = camera.position.z - 12;
+                const lookY = 1.25 - p * 0.25;
+                camera.lookAt(0, lookY, lookZ);
+
+                // Smoothly shift sky atmosphere from Kaohsiung sunset campus to starlit grassland
+                if (p < 0.5) {
+                  scene.background.lerpColors(skyColorStart, skyColorMid, p * 2);
+                } else {
+                  scene.background.lerpColors(skyColorMid, skyColorEnd, (p - 0.5) * 2);
+                }
+                scene.fog.color.copy(scene.background);
+              }
+            }
+          });
+        }
+
+        // Handle Responsive Canvas Resize
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        });
+
+        // Main Animation Loop
+        const clock = new THREE.Clock();
+        function animate() {
+          requestAnimationFrame(animate);
+          const dt = Math.min(clock.getDelta(), 0.05);
+          const elapsed = clock.getElapsedTime();
+
+          // Update wind shader time & decay cursor velocity
+          grassUniforms.uTime.value = elapsed;
+          grassUniforms.uCursorVelocity.value *= 0.92;
+
+          // Flicker campfire light & flame naturally
+          campfireLight.intensity = 3.2 + Math.sin(elapsed * 9.5) * 0.45 + Math.cos(elapsed * 15.0) * 0.2;
+          flameMesh.scale.y = 0.9 + Math.sin(elapsed * 12.0) * 0.18;
+          flameMesh.scale.x = 0.95 + Math.cos(elapsed * 10.0) * 0.1;
+
+          // Gentle star shimmer
+          stars.rotation.y = elapsed * 0.008;
+
+          // Update kicked-up dust/sand particles physics
+          const posArr = dustGeo.attributes.position.array;
+          for (let i = 0; i < DUST_COUNT; i++) {
+            if (dustLife[i] > 0) {
+              dustLife[i] -= dt * 1.15;
+              const vel = dustVelocities[i];
+              // Wind drift + slight gravity
+              vel.x += Math.sin(elapsed * 2.0 + i) * 0.4 * dt;
+              vel.y -= 1.35 * dt;
+
+              posArr[i * 3]     += vel.x * dt;
+              posArr[i * 3 + 1] += vel.y * dt;
+              posArr[i * 3 + 2] += vel.z * dt;
+
+              if (posArr[i * 3 + 1] < 0.05) {
+                posArr[i * 3 + 1] = 0.05;
+                vel.y *= -0.25;
+                vel.x *= 0.7;
+                vel.z *= 0.7;
+              }
+              if (dustLife[i] <= 0) {
+                posArr[i * 3 + 1] = -50;
+              }
+            }
+          }
+          dustGeo.attributes.position.needsUpdate = true;
+
+          renderer.render(scene, camera);
+        }
+
+        animate();
+      } catch (error) {
+        console.error('WebGL initialization error:', error);
+      }
+    });
+  </script>
+</body>
+</html>
